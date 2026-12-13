@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, KeyRound, Shield, UserCheck, UserPlus, UserX, X } from 'lucide-react';
+import { Check, KeyRound, Shield, Trash2, UserCheck, UserPlus, UserX, X } from 'lucide-react';
 import type { ActivityLog, SchoolClass, UserAccount, UserPermissions, UserRole, UserStatus } from '../types';
 import { DEFAULT_GURU_PERMISSIONS, FULL_ADMIN_PERMISSIONS, generateSalt, hashPassword } from '../utils/auth';
 import { generateInternalId } from '../utils/calculations';
@@ -41,6 +41,9 @@ export const UsersView: React.FC<UsersViewProps> = ({
   // Reset password modal
   const [resetTarget, setResetTarget] = useState<UserAccount | null>(null);
   const [newPassword, setNewPassword] = useState('');
+
+  // Delete user modal
+  const [deleteTarget, setDeleteTarget] = useState<UserAccount | null>(null);
 
   const pendingUsers = users.filter((u) => u.status === 'pending');
 
@@ -287,14 +290,33 @@ export const UsersView: React.FC<UsersViewProps> = ({
                           <KeyRound className="w-4 h-4" />
                         </button>
                         {u.id !== currentUser.id && (
-                          <button
-                            type="button"
-                            onClick={() => handleToggleStatus(u)}
-                            aria-label={u.status === 'active' ? `Nonaktifkan ${u.fullName}` : `Aktifkan ${u.fullName}`}
-                            className="p-1.5 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
-                          >
-                            {u.status === 'active' ? <UserX className="w-4 h-4 text-amber-600" /> : <UserCheck className="w-4 h-4 text-emerald-600" />}
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStatus(u)}
+                              aria-label={u.status === 'active' ? `Nonaktifkan ${u.fullName}` : `Aktifkan ${u.fullName}`}
+                              className="p-1.5 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
+                              title={u.status === 'active' ? 'Nonaktifkan Akun' : 'Aktifkan Akun'}
+                            >
+                              {u.status === 'active' ? <UserX className="w-4 h-4 text-amber-600" /> : <UserCheck className="w-4 h-4 text-emerald-600" />}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const activeAdmins = users.filter((x) => x.role === 'admin' && x.status === 'active');
+                                if (u.role === 'admin' && u.status === 'active' && activeAdmins.length <= 1) {
+                                  alert('Tidak dapat menghapus Admin aktif terakhir.');
+                                  return;
+                                }
+                                setDeleteTarget(u);
+                              }}
+                              aria-label={`Hapus ${u.fullName}`}
+                              className="p-1.5 rounded-lg hover:bg-red-500/10 text-red-600 dark:text-red-400"
+                              title="Hapus Akun Pengguna"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </>
                         )}
                       </div>
                     </td>
@@ -531,6 +553,37 @@ export const UsersView: React.FC<UsersViewProps> = ({
               <button type="submit" className="px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold">Terapkan Password</button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Delete User Confirmation Modal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="glass-surface max-w-md w-full rounded-2xl p-6 space-y-4">
+            <h3 className="font-display text-lg font-bold text-red-600 dark:text-red-400">Konfirmasi Hapus Pengguna</h3>
+            <p className="text-sm text-slate-700 dark:text-slate-300">
+              Apakah Anda yakin ingin menghapus akun <span className="font-semibold">{deleteTarget.fullName}</span> ({deleteTarget.email})? Tindakan ini akan menghapus akun secara permanen dari sistem.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onDeleteUser(deleteTarget.id);
+                  setDeleteTarget(null);
+                }}
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold"
+              >
+                Hapus Permanen
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
